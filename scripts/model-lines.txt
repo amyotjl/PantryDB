@@ -1,0 +1,12 @@
+# Receipt lines for scripts/try-model.ts, one per row.
+# "PRINTED TEXT" alone, or "PRINTED TEXT = database name" when the barcode database knows the product.
+SN JUS DE POMME
+SN BEURRE
+OUTAOU LAIT 2 %
+BANANES
+FRAMBOISES
+BLEUETS
+PC CHED SS LACT = Cheddar fort - sans lactose
+CLSO ITL PEP ONI = Italian Sausage, Peppers & Onions
+SAC REUTILISABLE
+XQ BRT 4K

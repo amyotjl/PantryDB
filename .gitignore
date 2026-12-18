@@ -39,3 +39,11 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# local build output and model files
+build-release.log
+*.gguf
+/models/
+
+# receipt photos: personal data, kept on this computer only
+/testPhotos/
