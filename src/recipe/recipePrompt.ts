@@ -221,6 +221,63 @@ export function noRecipeDraft(caption: string): RecipeDraft {
   };
 }
 
+const NUMBERED = /^\s*(?:\d+[.)]|(?:step|étape|etape)\s*\d+\s*[:.)-]?)\s+/i;
+const LIST_LINE = /^\s*-\s+/;
+const STARTS_WITH_QUANTITY = /^\s*(?:-\s*)?(?:\d|[½⅓⅔¼¾⅕⅙⅛⅜⅝⅞])/;
+
+/**
+ * A recipe read by rules alone, for when no language model is installed:
+ * lines that start with a quantity are ingredients, numbered lines are steps.
+ * Every line is marked to check. Takes a caption cleaned with cleanCaption.
+ */
+export function recipeFromRules(caption: string): RecipeDraft {
+  const lines = caption.split('\n').map((l) => l.trim());
+  const ingredients: RecipeIngredient[] = [];
+  const steps: RecipeStep[] = [];
+  let section = '';
+  lines.forEach((line, i) => {
+    if (!line) return;
+    if (NUMBERED.test(line)) {
+      const step = cleanStep(line);
+      if (step) steps.push({ text: step, needsCheck: true });
+      return;
+    }
+    // "Sauce:", or "Sauce" right above a line that starts with a quantity.
+    const next = lines[i + 1] ?? '';
+    const heading =
+      /:\s*$/.test(line) && line.length < 40
+        ? ingredientHeading(line)
+        : !/\d/.test(line) && !LIST_LINE.test(line) && line.split(/\s+/).length <= 4 && i > 0 && STARTS_WITH_QUANTITY.test(next)
+          ? line.replace(/[\s:]+$/, '')
+          : null;
+    if (heading !== null) {
+      section = INGREDIENTS_WORD.test(heading) || /^(?:directions|instructions|method|steps|pr[ée]paration|[ée]tapes)$/i.test(heading) ? '' : heading;
+      return;
+    }
+    if (!STARTS_WITH_QUANTITY.test(line) && !LIST_LINE.test(line)) return;
+    for (const parsed of parseIngredientLine(stripEmoji(line))) {
+      // A quantity and a name, or a listed name of a few words ("- salt").
+      if (parsed.name && (parsed.quantity !== null || parsed.name.split(' ').length <= 4)) {
+        ingredients.push({ ...parsed, section, needsCheck: true });
+      }
+    }
+  });
+  const firstLine = lines.find(Boolean) ?? '';
+  const empty = !ingredients.length && !steps.length;
+  return {
+    title: cleanTitle(firstLine.length <= 60 ? firstLine : firstLine.split(/[.!?]/)[0].slice(0, 60)),
+    servings: null,
+    prepMinutes: null,
+    cookMinutes: null,
+    ingredients,
+    steps,
+    language: captionLanguage(caption),
+    empty,
+    elsewhere: empty && pointsElsewhere(caption),
+    dropped: [],
+  };
+}
+
 /**
  * Turns the model's answer into a recipe draft. Lines that are not in the
  * caption are dropped; lines that are close but not exact are marked to check.

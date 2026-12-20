@@ -39,6 +39,9 @@ module.exports = {
       // before, until the app has been tested with it on a phone.
       ['expo-build-properties', { android: { enableMinifyInReleaseBuilds: false } }],
       '@react-native-community/datetimepicker',
+      // Pantry appears in Android's share sheet for text and links, so a post can
+      // be shared from Instagram. Only receiving is turned on, not iOS.
+      ['expo-sharing', { android: { enabled: true, singleShareMimeTypes: ['text/plain'] } }],
       './plugins/withOfflineOnly',
       './plugins/withWatermelonBuildConfig',
       './plugins/withNewerCmake',

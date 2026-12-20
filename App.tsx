@@ -11,27 +11,33 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { hideToast, showToast, ToastHost } from './src/components/toast';
 import { Btn, IconName } from './src/components/ui';
 import { undo } from './src/db/journal';
-import { PantryItem, Receipt } from './src/db/models';
+import { PantryItem, Receipt, Recipe } from './src/db/models';
 import { draftFromReceipt, repairCategoryNames, SaveResult } from './src/db/repo';
 import { warmUpModel } from './src/extract/llm';
 import { Draft, emptyDraft, scanReceipt } from './src/extract/pipeline';
+import { useSharedText } from './src/recipe/useSharedText';
 import { KnownItemsScreen } from './src/screens/KnownItemsScreen';
 import { ItemScreen } from './src/screens/ItemScreen';
 import { PantryScreen } from './src/screens/PantryScreen';
 import { ReceiptsScreen } from './src/screens/ReceiptsScreen';
+import { RecipeImportScreen } from './src/screens/RecipeImportScreen';
+import { RecipeScreen } from './src/screens/RecipeScreen';
+import { RecipesScreen } from './src/screens/RecipesScreen';
 import { ReviewScreen } from './src/screens/ReviewScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { ShopScreen } from './src/screens/ShopScreen';
 import { ToBuyScreen } from './src/screens/ToBuyScreen';
 import { C, F } from './src/theme';
 
-type Tab = 'pantry' | 'tobuy' | 'receipts';
+type Tab = 'pantry' | 'tobuy' | 'receipts' | 'recipes';
 type Overlay =
   | { type: 'review'; draft: Draft }
   | { type: 'item'; item: PantryItem | null }
   | { type: 'shop' }
   | { type: 'settings' }
   | { type: 'known' }
+  | { type: 'recipeImport'; sharedText: string | null; key: number }
+  | { type: 'recipe'; recipe: Recipe }
   | null;
 
 function plural(n: number, one: string, many: string): string {
@@ -51,7 +57,11 @@ const TABS: { key: Tab; label: string; icon: IconName }[] = [
   { key: 'pantry', label: 'Pantry', icon: 'kitchen' },
   { key: 'tobuy', label: 'To buy', icon: 'shopping-cart' },
   { key: 'receipts', label: 'Receipts', icon: 'receipt-long' },
+  { key: 'recipes', label: 'Recipes', icon: 'menu-book' },
 ];
+
+// The camera button scans receipts, so it shows where receipts and the pantry are.
+const SHOWS_CAMERA: Tab[] = ['pantry', 'receipts'];
 
 function Main() {
   const insets = useSafeAreaInsets();
@@ -61,11 +71,39 @@ function Main() {
   const [stage, setStage] = useState<string | null>(null);
   const [tabBarHeight, setTabBarHeight] = useState(64);
 
-  const closeOverlay = useCallback(() => setOverlay(null), []);
+  const [pendingShare, setPendingShare] = useState<string | null>(null);
+
+  // A post shared from Instagram (or any text shared with the app). An open,
+  // unsaved receipt is not thrown away: the share waits until it is closed.
+  const openShare = useCallback((text: string) => {
+    setTab('recipes');
+    setOverlay({ type: 'recipeImport', sharedText: text, key: Date.now() });
+  }, []);
+  const onShare = useCallback(
+    (text: string) => {
+      if (overlay?.type !== 'review') {
+        openShare(text);
+        return;
+      }
+      setPendingShare(text);
+      Alert.alert('Recipe received', 'It opens once you save or close this receipt.');
+    },
+    [overlay, openShare],
+  );
+  useSharedText(onShare);
+
+  const closeOverlay = useCallback(() => {
+    if (pendingShare) {
+      setPendingShare(null);
+      openShare(pendingShare);
+    } else {
+      setOverlay(null);
+    }
+  }, [pendingShare, openShare]);
 
   // Undo puts everything back and reopens the receipt as it was saved, ready to fix.
   const onReceiptSaved = useCallback((result: SaveResult, saved: Draft) => {
-    setOverlay(null);
+    closeOverlay();
     showToast({
       message: savedMessage(result, !saved.receiptId),
       action: {
@@ -80,7 +118,7 @@ function Main() {
         },
       },
     });
-  }, []);
+  }, [closeOverlay]);
 
   // A message about one screen does not follow you to another.
   useEffect(() => {
@@ -169,6 +207,15 @@ function Main() {
             <SettingsScreen onClose={closeOverlay} onOpenKnown={() => setOverlay({ type: 'known' })} />
           ) : null}
           {overlay.type === 'known' ? <KnownItemsScreen onClose={() => setOverlay({ type: 'settings' })} /> : null}
+          {overlay.type === 'recipeImport' ? (
+            <RecipeImportScreen
+              key={overlay.key}
+              sharedText={overlay.sharedText}
+              onClose={closeOverlay}
+              onSaved={(recipe) => setOverlay({ type: 'recipe', recipe })}
+            />
+          ) : null}
+          {overlay.type === 'recipe' ? <RecipeScreen recipe={overlay.recipe} onClose={closeOverlay} /> : null}
         </View>
       ) : (
         <>
@@ -181,8 +228,14 @@ function Main() {
             ) : null}
             {tab === 'tobuy' ? <ToBuyScreen onShop={() => setOverlay({ type: 'shop' })} /> : null}
             {tab === 'receipts' ? <ReceiptsScreen onScan={openScanSheet} onEdit={editReceipt} /> : null}
+            {tab === 'recipes' ? (
+              <RecipesScreen
+                onOpen={(recipe) => setOverlay({ type: 'recipe', recipe })}
+                onPaste={() => setOverlay({ type: 'recipeImport', sharedText: null, key: Date.now() })}
+              />
+            ) : null}
 
-            {tab !== 'tobuy' ? (
+            {SHOWS_CAMERA.includes(tab) ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Scan a receipt"
@@ -218,7 +271,7 @@ function Main() {
       )}
 
       {/* Above the tab bar, and left of the camera button when it is shown. */}
-      <ToastHost bottom={overlay ? insets.bottom + 84 : tabBarHeight + 12} right={!overlay && tab !== 'tobuy' ? 92 : 16} />
+      <ToastHost bottom={overlay ? insets.bottom + 84 : tabBarHeight + 12} right={!overlay && SHOWS_CAMERA.includes(tab) ? 92 : 16} />
 
       <Modal visible={sheetOpen} transparent animationType="fade" onRequestClose={() => setSheetOpen(false)}>
         <Pressable accessibilityLabel="Close" style={s.scrim} onPress={() => setSheetOpen(false)}>

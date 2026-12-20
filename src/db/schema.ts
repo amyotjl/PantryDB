@@ -27,8 +27,26 @@ const productCacheColumns = [
   { name: 'fetched_at', type: 'number' as const },
 ];
 
+// A recipe read from an Instagram caption. Ingredients and steps are kept as
+// JSON: they are only ever read and shown with their recipe.
+const recipesColumns = [
+  { name: 'title', type: 'string' as const },
+  { name: 'source_url', type: 'string' as const },
+  { name: 'caption', type: 'string' as const },
+  { name: 'language', type: 'string' as const },
+  { name: 'servings', type: 'number' as const, isOptional: true },
+  { name: 'prep_minutes', type: 'number' as const, isOptional: true },
+  { name: 'cook_minutes', type: 'number' as const, isOptional: true },
+  { name: 'ingredients_json', type: 'string' as const },
+  { name: 'steps_json', type: 'string' as const },
+  // 'model' or 'rules': how the caption was read.
+  { name: 'read_by', type: 'string' as const },
+  { name: 'created_at', type: 'number' as const },
+  { name: 'updated_at', type: 'number' as const },
+];
+
 export const schema = appSchema({
-  version: 2,
+  version: 3,
   tables: [
     tableSchema({
       name: 'pantry_items',
@@ -88,6 +106,7 @@ export const schema = appSchema({
     }),
     tableSchema({ name: 'known_items', columns: knownItemsColumns }),
     tableSchema({ name: 'product_cache', columns: productCacheColumns }),
+    tableSchema({ name: 'recipes', columns: recipesColumns }),
   ],
 });
 
@@ -113,6 +132,10 @@ export const migrations = schemaMigrations({
         createTable({ name: 'known_items', columns: knownItemsColumns }),
         createTable({ name: 'product_cache', columns: productCacheColumns }),
       ],
+    },
+    {
+      toVersion: 3,
+      steps: [createTable({ name: 'recipes', columns: recipesColumns })],
     },
   ],
 });

@@ -126,6 +126,40 @@ export async function addShoppingItem(name: string, location?: Loc): Promise<Lis
   return { outcome, journal };
 }
 
+/** Adds several names to the to-buy list in one write; one Undo takes them all back. */
+export async function addShoppingItems(names: string[]): Promise<{ added: number; journal: Journal }> {
+  const journal = new Journal();
+  let added = 0;
+  await database.write(async () => {
+    const list = await shopping().query().fetch();
+    const byNorm = new Map(list.map((s) => [s.normName, s]));
+    const ops: Model[] = [];
+    for (const raw of names) {
+      const name = raw.trim();
+      const norm = normName(name);
+      if (!norm) continue;
+      const existing = byNorm.get(norm);
+      if (existing) {
+        if (existing.done) {
+          journal.keep(existing);
+          ops.push(existing.prepareUpdate((r) => setRaw(r, { done: false })));
+          added += 1;
+        }
+        continue;
+      }
+      const created = shopping().prepareCreate((r) =>
+        setRaw(r, { name, norm_name: norm, done: false, location: guessLocation(name) }),
+      );
+      journal.created(created);
+      byNorm.set(norm, created);
+      ops.push(created);
+      added += 1;
+    }
+    if (ops.length) await database.batch(...ops);
+  });
+  return { added, journal };
+}
+
 export async function toggleShoppingItem(item: ShoppingItem): Promise<void> {
   await database.write(async () => {
     await item.update((r) => setRaw(r, { done: !item.done }));
@@ -400,7 +434,7 @@ export async function exportTestData(): Promise<number | null> {
   return data.length;
 }
 
-const ALL_TABLES = ['pantry_items', 'receipts', 'receipt_items', 'shopping_items', 'known_items', 'product_cache'];
+const ALL_TABLES = ['pantry_items', 'receipts', 'receipt_items', 'shopping_items', 'known_items', 'product_cache', 'recipes'];
 
 /**
  * Writes every table of the database, row by row as stored, to a JSON file in

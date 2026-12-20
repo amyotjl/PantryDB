@@ -18,6 +18,7 @@ import {
   readRecipeAnswer,
   RECIPE_SCHEMA,
   RecipeDraft,
+  recipeFromRules,
   recipeMaxTokens,
 } from '../recipe/recipePrompt';
 
@@ -152,4 +153,23 @@ export async function extractRecipeWithModel(
     },
   );
   return readRecipeAnswer(result.text, cleaned);
+}
+
+/**
+ * Reads a recipe out of a caption: with the on-device model when one is
+ * installed, else by rules alone (every line then marked to check).
+ */
+export async function extractRecipe(
+  caption: string,
+  onProgress: (tokens: number) => void,
+): Promise<{ draft: RecipeDraft; usedModel: boolean }> {
+  const status = await getModelStatus().catch(() => null);
+  if (!status?.installed) return { draft: recipeFromRules(cleanCaption(caption)), usedModel: false };
+  try {
+    return { draft: await extractRecipeWithModel(caption, onProgress), usedModel: true };
+  } catch (error) {
+    // An answer cut off by the token limit is not JSON; the rules still read the caption.
+    console.warn('Recipe model failed, reading by rules', error);
+    return { draft: recipeFromRules(cleanCaption(caption)), usedModel: false };
+  }
 }

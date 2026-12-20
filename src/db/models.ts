@@ -87,4 +87,22 @@ export class ProductCacheEntry extends Model {
   get fetchedAt(): number { return this._getRaw('fetched_at') as number; }
 }
 
-export const modelClasses = [PantryItem, Receipt, ReceiptItem, ShoppingItem, KnownItem, ProductCacheEntry];
+/** A recipe read from a shared Instagram post. */
+export class Recipe extends Model {
+  static table = 'recipes';
+
+  get title(): string { return (this._getRaw('title') as string) || ''; }
+  get sourceUrl(): string { return (this._getRaw('source_url') as string) || ''; }
+  get caption(): string { return (this._getRaw('caption') as string) || ''; }
+  get language(): 'fr' | 'en' { return (this._getRaw('language') as string) === 'en' ? 'en' : 'fr'; }
+  get servings(): number | null { return (this._getRaw('servings') as number | null) ?? null; }
+  get prepMinutes(): number | null { return (this._getRaw('prep_minutes') as number | null) ?? null; }
+  get cookMinutes(): number | null { return (this._getRaw('cook_minutes') as number | null) ?? null; }
+  get ingredientsJson(): string { return (this._getRaw('ingredients_json') as string) || '[]'; }
+  get stepsJson(): string { return (this._getRaw('steps_json') as string) || '[]'; }
+  get readBy(): 'model' | 'rules' { return (this._getRaw('read_by') as string) === 'model' ? 'model' : 'rules'; }
+  get createdAt(): number { return this._getRaw('created_at') as number; }
+  get updatedAt(): number { return this._getRaw('updated_at') as number; }
+}
+
+export const modelClasses = [PantryItem, Receipt, ReceiptItem, ShoppingItem, KnownItem, ProductCacheEntry, Recipe];

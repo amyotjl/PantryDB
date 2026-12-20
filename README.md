@@ -2,8 +2,9 @@
 
 An Android app that photographs grocery receipts, extracts the items on the phone, and keeps a
 pantry and a to-buy list. Photos, receipts and lists stay on the phone. The only network use is
-looking up barcode numbers in Open Food Facts, which can be turned off in Settings, and the
-optional one-time download of the language model.
+looking up barcode numbers in Open Food Facts, which can be turned off in Settings, the optional
+one-time download of the language model, and reading the caption of an Instagram post you share
+with the app.
 
 ## What it does
 
@@ -18,6 +19,25 @@ optional one-time download of the language model.
 - **To buy**: your own list, with one-tap suggestions for pantry items that are low or out. Ticked
   items go back into the pantry as full. A large-type shopping mode is one tap away.
 - **Receipts**: every saved receipt stays editable and deletable.
+- **Recipes**: in Instagram, tap Share on a recipe post, then Pantry. The app reads the post's
+  caption, finds the ingredients and steps, and saves the recipe. Each ingredient shows whether it is
+  in the pantry (Have, Low, Out), already on the list, or still to buy; the ones that are out or
+  missing are ticked, and one tap adds them to the to-buy list (with Undo).
+
+## How recipes are read
+
+1. **The shared link** (`src/recipe/useSharedText.ts`, `src/recipe/share.ts`): Instagram shares only
+   the post's link. Tracking parameters (`igsh`) are dropped.
+2. **The caption** (`src/recipe/fetchCaption.ts`): one plain request for the post's public page,
+   which carries the caption in its `og:description`. Instagram often answers with its login page
+   instead; the app then asks for the caption to be pasted, with a button that opens the post.
+   "Paste a recipe instead" on the Recipes tab does the same without a link.
+3. **Ingredients and steps** (`src/recipe/recipePrompt.ts`): the language model copies the
+   ingredient lines and steps, and code checks that every line is in the caption and reads the
+   quantities (`src/recipe/ingredient.ts`). Without the model, lines that start with a quantity are
+   ingredients and numbered lines are steps, all marked to check.
+4. **Pantry match** (`src/recipe/pantryMatch.ts`): an ingredient is a pantry item when one name's
+   words are all in the other ("lean beef strips" is "beef", "rice" is "basmati rice").
 
 ## How extraction works
 
@@ -50,7 +70,8 @@ Language model, As printed). Lines that were guessed are marked Check.
 
 ## Build and install on a phone
 
-Needs Node 22.13 or newer (24 is fine; odd-numbered releases are not supported), a JDK from 17 to
+Needs Node 22.13 or newer (24 is fine; odd-numbered releases are not supported; `.node-version`
+asks for 24, which fnm switches to on its own), a JDK from 17 to
 25, and the Android SDK (Android Studio installs it). Builds are tested with JDK 25. Gradle
 downloads the Android platform, NDK and CMake it needs on the first build.
 
@@ -82,6 +103,11 @@ npm run serve-apk
 Scan the QR code it prints (or open the address in Chrome on the phone) and tap "Download and
 install". The first time, Android asks to allow Chrome to install apps. Only the APK and that page
 are served, on the home network; Ctrl+C stops it. If Windows asks, allow Node.js on Private networks.
+
+After changing `app.config.js` or adding a package with native code, run
+`npx expo prebuild --platform android` before building: the build script only runs it when the
+`android` folder does not exist yet. Prebuild recreates `android`; its `debug.keystore` is the same
+file every time (Expo's template debug key), so updates still install over the app.
 
 An update installs over the app and keeps its data because every build is signed with the same key
 (`android/app/debug.keystore`). A build signed with another key (for example from EAS) cannot
