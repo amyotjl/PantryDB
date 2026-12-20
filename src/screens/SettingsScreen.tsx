@@ -26,7 +26,7 @@ export function SettingsScreen(props: { onClose: () => void; onOpenKnown: () => 
 
   const refresh = useCallback(async () => setStatus(await getModelStatus()), []);
   useEffect(() => {
-    refresh();
+    getModelStatus().then(setStatus);
     isOnlineLookupEnabled().then(setOnline);
     checkUnfinishedDownload().catch(() => undefined);
   }, [refresh]);

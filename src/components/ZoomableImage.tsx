@@ -84,21 +84,21 @@ export function ZoomableImage(props: {
     if (!base || !frame) return;
     const d = { bw: base.w, bh: base.h, fw: frame.w, fh: frame.h, cx: base.cx, cy: base.cy };
     const firstLayout = dims.value.bw === 0;
-    dims.value = d;
+    dims.set(d);
     if (firstLayout) {
-      scale.value = 1;
-      tx.value = 0;
-      ty.value = 0;
+      scale.set(1);
+      tx.set(0);
+      ty.set(0);
     }
-    tx.value = clampAxis(tx.value, scale.value, d.bw, d.fw, d.cx);
-    ty.value = clampAxis(ty.value, scale.value, d.bh, d.fh, d.cy);
+    tx.set(clampAxis(tx.value, scale.value, d.bw, d.fw, d.cx));
+    ty.set(clampAxis(ty.value, scale.value, d.bh, d.fh, d.cy));
   }, [base, frame, dims, scale, tx, ty]);
 
   const gesture = useMemo(() => {
     const pinch = Gesture.Pinch()
       .onStart((e) => {
-        pinching.value = true;
-        start.value = { scale: scale.value, tx: tx.value, ty: ty.value, fx: e.focalX, fy: e.focalY };
+        pinching.set(true);
+        start.set({ scale: scale.value, tx: tx.value, ty: ty.value, fx: e.focalX, fy: e.focalY });
       })
       .onUpdate((e) => {
         const d = dims.value;
@@ -107,34 +107,34 @@ export function ZoomableImage(props: {
         // The point that was under the fingers when the pinch began stays under them.
         const px = (st.fx - d.cx - st.tx) / st.scale;
         const py = (st.fy - d.cy - st.ty) / st.scale;
-        scale.value = next;
-        tx.value = clampAxis(e.focalX - d.cx - next * px, next, d.bw, d.fw, d.cx);
-        ty.value = clampAxis(e.focalY - d.cy - next * py, next, d.bh, d.fh, d.cy);
+        scale.set(next);
+        tx.set(clampAxis(e.focalX - d.cx - next * px, next, d.bw, d.fw, d.cx));
+        ty.set(clampAxis(e.focalY - d.cy - next * py, next, d.bh, d.fh, d.cy));
       })
       .onFinalize(() => {
-        pinching.value = false;
+        pinching.set(false);
       });
 
     const pan = Gesture.Pan()
       .averageTouches(true)
       .onStart(() => {
-        panBase.value = { x: tx.value, y: ty.value };
+        panBase.set({ x: tx.value, y: ty.value });
       })
       .onUpdate((e) => {
         if (pinching.value) {
           // The pinch moves the photo; carry on smoothly from wherever it leaves it.
-          panBase.value = { x: tx.value - e.translationX, y: ty.value - e.translationY };
+          panBase.set({ x: tx.value - e.translationX, y: ty.value - e.translationY });
           return;
         }
         const d = dims.value;
-        tx.value = clampAxis(panBase.value.x + e.translationX, scale.value, d.bw, d.fw, d.cx);
-        ty.value = clampAxis(panBase.value.y + e.translationY, scale.value, d.bh, d.fh, d.cy);
+        tx.set(clampAxis(panBase.value.x + e.translationX, scale.value, d.bw, d.fw, d.cx));
+        ty.set(clampAxis(panBase.value.y + e.translationY, scale.value, d.bh, d.fh, d.cy));
       })
       .onEnd((e) => {
         if (pinching.value) return;
         const d = dims.value;
-        tx.value = withDecay({ velocity: e.velocityX, clamp: axisRange(scale.value, d.bw, d.fw, d.cx) });
-        ty.value = withDecay({ velocity: e.velocityY, clamp: axisRange(scale.value, d.bh, d.fh, d.cy) });
+        tx.set(withDecay({ velocity: e.velocityX, clamp: axisRange(scale.value, d.bw, d.fw, d.cx) }));
+        ty.set(withDecay({ velocity: e.velocityY, clamp: axisRange(scale.value, d.bh, d.fh, d.cy) }));
       });
 
     const doubleTap = Gesture.Tap()
@@ -148,9 +148,9 @@ export function ZoomableImage(props: {
         const ay = to > 1 ? e.y : d.fh / 2;
         const px = (ax - d.cx - tx.value) / from;
         const py = (ay - d.cy - ty.value) / from;
-        scale.value = withTiming(to, { duration: 220 });
-        tx.value = withTiming(clampAxis(ax - d.cx - to * px, to, d.bw, d.fw, d.cx), { duration: 220 });
-        ty.value = withTiming(clampAxis(ay - d.cy - to * py, to, d.bh, d.fh, d.cy), { duration: 220 });
+        scale.set(withTiming(to, { duration: 220 }));
+        tx.set(withTiming(clampAxis(ax - d.cx - to * px, to, d.bw, d.fw, d.cx), { duration: 220 }));
+        ty.set(withTiming(clampAxis(ay - d.cy - to * py, to, d.bh, d.fh, d.cy), { duration: 220 }));
       });
 
     return Gesture.Simultaneous(pinch, pan, doubleTap);

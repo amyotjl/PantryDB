@@ -5,6 +5,7 @@
 //   npm run serve-apk            (port 8000)
 //   npm run serve-apk -- 8080    (another port)
 
+/* global __dirname */
 const fs = require('fs');
 const http = require('http');
 const os = require('os');

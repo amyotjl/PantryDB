@@ -43,17 +43,19 @@ Language model, As printed). Lines that were guessed are marked Check.
 
 ## Stack
 
-- Expo SDK 54 / React Native 0.81 (new architecture), TypeScript
+- Expo SDK 58 / React Native 0.88 (new architecture), TypeScript 6
 - WatermelonDB 0.28 on SQLite (`src/db`)
 - `@react-native-ml-kit/text-recognition` for OCR
 - `llama.rn` for the on-device language model
 
 ## Build and install on a phone
 
-Needs Node, JDK 17 and the Android SDK (Android Studio installs it).
+Needs Node 22.13 or newer (24 is fine; odd-numbered releases are not supported), a JDK from 17 to
+25, and the Android SDK (Android Studio installs it). Builds are tested with JDK 25. Gradle
+downloads the Android platform, NDK and CMake it needs on the first build.
 
 ```powershell
-npm install --legacy-peer-deps
+npm install
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 npx expo prebuild --platform android
 cd android

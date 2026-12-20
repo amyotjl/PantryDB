@@ -73,7 +73,7 @@ export function ToBuyScreen(props: { onShop: () => void }) {
                 ))}
               </View>
             </View>
-          ) : null
+          ) : undefined
         }
         renderItem={({ item }) => {
           const level = levelByNorm.get(item.normName);

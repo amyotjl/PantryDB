@@ -6,7 +6,6 @@ module.exports = {
     orientation: 'portrait',
     icon: './assets/icon.png',
     userInterfaceStyle: 'light',
-    newArchEnabled: true,
     splash: {
       image: './assets/splash-icon.png',
       resizeMode: 'contain',
@@ -18,7 +17,6 @@ module.exports = {
         foregroundImage: './assets/adaptive-icon.png',
         backgroundColor: '#14342B',
       },
-      edgeToEdgeEnabled: true,
       predictiveBackGestureEnabled: false,
       permissions: ['android.permission.CAMERA'],
       blockedPermissions: [
@@ -37,9 +35,13 @@ module.exports = {
           microphonePermission: false,
         },
       ],
-      'expo-build-properties',
+      // SDK 58 turns on R8 code shrinking for release builds. It stays off here, as it was
+      // before, until the app has been tested with it on a phone.
+      ['expo-build-properties', { android: { enableMinifyInReleaseBuilds: false } }],
       '@react-native-community/datetimepicker',
       './plugins/withOfflineOnly',
+      './plugins/withWatermelonBuildConfig',
+      './plugins/withNewerCmake',
     ],
   },
 };
