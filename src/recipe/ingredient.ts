@@ -168,12 +168,23 @@ function parseOne(text: string): ParsedIngredient {
   return { text, quantity, quantityMax, unit, name: parts.name, note: parts.note };
 }
 
+// Salt and pepper are bought and stocked apart, so "salt & pepper" is two
+// ingredients. Only this pair: "and" alone would split "mac and cheese".
+const SALT_AND_PEPPER = [
+  /^(salt)\s*(?:&|\+|,|and)\s*((?:freshly ground |ground |black |white )*pepper)$/i,
+  /^(sel)\s*(?:&|\+|,|et)\s*(poivre(?: noir| blanc)?(?: du moulin| moulu)?)$/i,
+];
+
 /**
  * Reads an ingredient line. Usually one ingredient; "1/2 tsp each cumin and
- * paprika" gives one per name, with the same amount.
+ * paprika" gives one per name, with the same amount, and so does "salt & pepper".
  */
 export function parseIngredientLine(text: string): ParsedIngredient[] {
   const one = parseOne(text);
+  for (const re of SALT_AND_PEPPER) {
+    const pair = re.exec(one.name);
+    if (pair) return [{ ...one, name: pair[1] }, { ...one, name: pair[2] }];
+  }
   const each = /^(?:each|of each)\s+(.+)$/i.exec(one.name) ?? /^(.+?)\s+each$/i.exec(one.name);
   if (!each) return [one];
   const names = each[1]

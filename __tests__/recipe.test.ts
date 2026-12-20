@@ -24,7 +24,6 @@ describe('parseIngredientLine', () => {
     ['1½ cups milk', 1.5, null, 'cup', 'milk', ''],
     ['1 cup (240 ml) heavy cream', 1, null, 'cup', 'heavy cream', '240 ml'],
     ['2 large eggs', 2, null, '', 'large eggs', ''],
-    ['salt & pepper to taste', null, null, '', 'salt & pepper', 'to taste'],
     ['fresh basil for garnish', null, null, '', 'fresh basil', 'for garnish'],
     ['Zest + juice of 1 lemon', 1, null, '', 'lemon', 'Zest + juice'],
     ['2 tasses de farine tout usage', 2, null, 'cup', 'farine tout usage', ''],
@@ -34,7 +33,6 @@ describe('parseIngredientLine', () => {
     ["3 gousses d'ail", 3, null, 'clove', 'ail', ''],
     ['1 l de bouillon de légumes', 1, null, 'l', 'bouillon de légumes', ''],
     ['1 boîte (398 ml) de lait de coco', 1, null, 'can', 'lait de coco', '398 ml'],
-    ['Sel et poivre au goût', null, null, '', 'Sel et poivre', 'au goût'],
     [
       '1 1/2 tasse de bleuets frais (ou congelés, pas besoin de les décongeler!)',
       1.5, null, 'cup', 'bleuets frais', 'ou congelés, pas besoin de les décongeler!',
@@ -49,6 +47,24 @@ describe('parseIngredientLine', () => {
       [0.5, 'tsp', 'garlic powder'],
       [0.5, 'tsp', 'white pepper'],
     ]);
+  });
+
+  it.each([
+    ['1 tsp salt & pepper', 1, 'tsp', 'salt', 'pepper', ''],
+    ['salt & pepper to taste', null, '', 'salt', 'pepper', 'to taste'],
+    ['Salt and freshly ground black pepper', null, '', 'Salt', 'freshly ground black pepper', ''],
+    ['Sel et poivre au goût', null, '', 'Sel', 'poivre', 'au goût'],
+    ['1 c. à thé de sel et poivre', 1, 'tsp', 'sel', 'poivre', ''],
+  ])('splits "%s" into salt and pepper', (line, quantity, unit, salt, pepper, note) => {
+    expect(parseIngredientLine(line).map((p) => [p.quantity, p.unit, p.name, p.note])).toEqual([
+      [quantity, unit, salt, note],
+      [quantity, unit, pepper, note],
+    ]);
+  });
+
+  it('leaves other "and" names whole', () => {
+    expect(one('1 cup mac and cheese').name).toBe('mac and cheese');
+    expect(one('1 cup half & half').name).toBe('half & half');
   });
 });
 
@@ -108,7 +124,8 @@ describe('readRecipeAnswer', () => {
     expect(r.ingredients.map((i) => [i.name, i.needsCheck])).toEqual([
       ['spaghetti', false],
       ['freshly grated Parmigiano Reggiano', true],
-      ['salt & pepper', false],
+      ['salt', false],
+      ['pepper', false],
     ]);
     expect(r.steps).toEqual([{ text: 'Cook the spaghetti in salted water until al dente.', needsCheck: false }]);
     expect(r.dropped).toEqual(['2 cups white sugar', 'Serve with garlic bread and wine.']);
